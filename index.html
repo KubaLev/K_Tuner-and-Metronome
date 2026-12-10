@@ -10,7 +10,8 @@
 <meta name="theme-color" content="#0d2a2e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>K_Metronome Tuner v1.3</title>
+<link rel="icon" href="icon-192.png">
+<title>K_Metronome Tuner v1.4</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -66,6 +67,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 #swp .chip,#vars .chip{min-height:40px;font-size:15px}
 #varbox[hidden],#afrow[hidden]{display:none}
 .mic{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.amode{color:var(--dim);font-size:13px;margin-top:10px}.amode.warn{color:var(--coral)}
 .msg ol{margin:6px 0 4px;padding-left:20px}.msg button{margin-top:6px}
 .tuner{text-align:center}
 .fig{position:relative;height:150px;margin:6px auto 0;max-width:360px}
@@ -89,7 +91,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 </head>
 <body>
 <main>
-<header><h1>K Metronome Tuner</h1><span class="ver">v1.3</span></header>
+<header><h1>K Metronome Tuner</h1><span class="ver">v1.4</span></header>
 
 <section id="metro" aria-label="Metronome">
   <div class="tempo">
@@ -148,11 +150,6 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
     <label>Drums volume<input type="range" id="dvol" min="0" max="100" value="80"></label>
   </div>
   <div class="row">
-    <label>Speaker mode
-      <select id="spk"><option value="1">Phone speaker (loudest)</option><option value="0">Headphones (full bass)</option></select>
-    </label>
-  </div>
-  <div class="row">
     <label>Drum punch (compression, level stays the same) <span id="pv"></span><input type="range" id="punch" min="0" max="100" value="50"></label>
   </div>
 </section>
@@ -170,6 +167,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
     </label>
   </div>
   <div class="msg" id="tmsg"></div>
+  <div class="amode" id="amode"></div>
 </section>
 <div class="msg" id="amsg" style="margin-bottom:14px"></div>
 </main>
@@ -182,9 +180,9 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 <script>
 {
 const $ = id => document.getElementById(id);
-const VERSION = '1.3';
+const VERSION = '1.4';
 // ---------- state ----------
-const S = {bpm:100, beats:4, note:4, accents:[2,1,1,1], sub:1, gap:0, snd:'beep', pat:'off', swing:50, swu:8, vari:{}, afill:0, cvol:80, dvol:90, punch:50, spk:true, a4:440};
+const S = {bpm:100, beats:4, note:4, accents:[2,1,1,1], sub:1, gap:0, snd:'beep', pat:'off', swing:50, swu:8, vari:{}, afill:0, cvol:80, dvol:90, punch:50, a4:440};
 try { Object.assign(S, JSON.parse(localStorage.getItem('kmt1') || '{}')); } catch(e) {}
 const save = () => { try { localStorage.setItem('kmt1', JSON.stringify(S)); } catch(e) {} };
 
@@ -193,52 +191,52 @@ const save = () => { try { localStorage.setItem('kmt1', JSON.stringify(S)); } ca
 // Lines: k kick, s snare, c clap, r rim, h hat, hh open hat, t high tom, l low tom. '' removes a line.
 // Each groove: base lines = Basic; vars B (Busy), C (Sparse), D (Fill) override lines.
 const GROOVES = [
- {id:'rock', name:'Rock', bpm:110, res:4, sw:50, swu:8,
+ {id:'rock', kit:'ac', name:'Rock', bpm:110, res:4, sw:50, swu:8,
   k:'x.......x.x.....', s:'....x.......x...', h:'x.x.x.x.x.x.x.x.',
   B:{k:'x..x....x.xx....', s:'....x..o....x..o', h:'xxxxxxxxxxxxxxxx'},
   C:{k:'x.......x.......', h:'x...x...x...x...'},
   D:{k:'x.......x.......', s:'....x...XxXx....', t:'............Xx..', l:'..............Xx', h:'x.x.x.x.........'}},
- {id:'funk', name:'Funk', bpm:98, res:4, sw:54, swu:16,
+ {id:'funk', kit:'ac', name:'Funk', bpm:98, res:4, sw:54, swu:16,
   k:'x..x..x...x..x..', s:'....X..o.o..X..o', h:'XxxxXxxxXxxxXxxx',
   B:{k:'x.xx..x..xx..x.x', s:'.o..X..o.o.oX..o', h:'XxxxXxxoXxxxXxxo'},
   C:{k:'x.........x.....', s:'....X.......X...', h:'x.x.x.x.x.x.x.x.'},
   D:{k:'x..x..x.........', s:'....X..o.o......', t:'..........XxX...', l:'.............XxX', h:'XxxxXxxx........'}},
- {id:'boom', name:'Boom bap', bpm:90, res:4, sw:60, swu:8,
+ {id:'boom', kit:'el', name:'Boom bap', bpm:90, res:4, sw:60, swu:8,
   k:'x......x..x.....', s:'....X.......X...', h:'x.x.x.x.x.x.x.x.',
   B:{k:'x......x..x..x..', s:'....X......oX...', h:'x.xxx.x.x.xxx.x.'},
   C:{k:'x.........x.....', h:'x...x...x...x...'},
   D:{s:'....X.......XoXX', h:'x.x.x.x.x.x.....'}},
- {id:'trap', name:'Trap', bpm:140, res:4, sw:50, swu:16, b808:1,
+ {id:'trap', kit:'el', name:'Trap', bpm:140, res:4, sw:50, swu:16, b808:1,
   k:'x......x..x.....', c:'........X.......', h:'x.x.x.x.xxxxx.x.',
   B:{k:'x..x...x..x..x..', h:'xxx.x.xxx.xxxxxx'},
   C:{k:'x.........x.....', h:'x...x...x...x...'},
   D:{c:'........X...X.XX', h:'xxxxxxxxxxxxxxxx'}},
- {id:'drill', name:'Drill', bpm:142, res:4, sw:50, swu:16, b808:1,
+ {id:'drill', kit:'el', name:'Drill', bpm:142, res:4, sw:50, swu:16, b808:1,
   k:'x.....x.....x...', c:'........X....x..', h:'x..x..x.x..x..x.',
   B:{k:'x..x..x.....x.x.', c:'........X..x.X..', h:'x..x..xxx..x..xx'},
   C:{k:'x...........x...', c:'........X.......'},
   D:{k:'x.....x.........', c:'........X..XX.XX', h:'x..x..x.xxxxxxxx'}},
- {id:'house', name:'House', bpm:124, res:4, sw:50, swu:16,
+ {id:'house', kit:'el', name:'House', bpm:124, res:4, sw:50, swu:16,
   k:'x...x...x...x...', c:'....x.......x...', h:'.x.x.x.x.x.x.x.x', hh:'..o...o...o...o.',
   B:{r:'..x..x....x..x..', h:'xxxxxxxxxxxxxxxx'},
   C:{c:'', h:''},
   D:{c:'....x...x.x.xxxx'}},
- {id:'regg', name:'Reggaeton', bpm:95, res:4, sw:50, swu:8,
+ {id:'regg', kit:'el', name:'Reggaeton', bpm:95, res:4, sw:50, swu:8,
   k:'x...x...x...x...', s:'...x..x....x..x.', h:'x.x.x.x.x.x.x.x.',
   B:{h:'xxxxxxxxxxxxxxxx', r:'..x...x...x...x.'},
   C:{h:''},
   D:{s:'...x..x.xxxxXXXX'}},
- {id:'bossa', name:'Bossa nova', bpm:130, res:4, sw:50, swu:8,
+ {id:'bossa', kit:'ac', name:'Bossa nova', bpm:130, res:4, sw:50, swu:8,
   k:'x..xx..xx..xx..xx..xx..xx..xx..x', r:'x..x..x...x..x....x..x.....x....', h:'x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.',
   B:{h:'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'},
   C:{h:'', k:'x.......x.......x.......x.......'},
   D:{r:'x..x..x...x..x..................', t:'................X.x.X...........', l:'........................X.x.X.x.'}},
- {id:'shuf', name:'Shuffle', bpm:100, res:3, sw:50, swu:8,
+ {id:'shuf', kit:'ac', name:'Shuffle', bpm:100, res:3, sw:50, swu:8,
   k:'x.....x.....', s:'...X.....X..', h:'x.xx.xx.xx.x',
   B:{k:'x....xx.....', s:'..oX....oX..'},
   C:{h:'x..x..x..x..'},
   D:{s:'...X..XxxXXX', h:'x.xx.xx.....'}},
- {id:'half', name:'Half-time', bpm:80, res:4, sw:50, swu:8,
+ {id:'half', kit:'ac', name:'Half-time', bpm:80, res:4, sw:50, swu:8,
   k:'x.....x...x.....', s:'........X.......', h:'x.x.x.x.x.x.x.x.',
   B:{k:'x.x...x...x..x..', s:'...o....X..o...o', h:'xxxxxxxxxxxxxxxx'},
   C:{k:'x...............', h:'x...x...x...x...'},
@@ -262,7 +260,7 @@ const PRACTICE = [
 const ALL = {}; GROOVES.forEach(g=>{g.kind='groove';ALL[g.id]=g}); PRACTICE.forEach(p=>{p.kind='practice';ALL[p.id]=p});
 
 // ---------- audio ----------
-let ctx = null, master, clickBus, drumBus, drumSat, spkHP, satPre, drumComp, drumMake, shaper, noiseBuf;
+let ctx = null, master, clickBus, drumBus, drumSat, satPre, drumComp, drumMake, shaper, noiseBuf;
 function setSession(type){ try { if (navigator.audioSession) navigator.audioSession.type = type; } catch(e) {} }
 function ensureAudio(){
   if (ctx) { if (ctx.state !== 'running') ctx.resume(); return true; }
@@ -271,7 +269,9 @@ function ensureAudio(){
   setSession('playback'); // lets sound play with the silent switch on (iOS 17+)
   ctx = new AC({latencyHint:'interactive'});
   buildGraph(ctx);
+  loadSamples(ctx);
   ctx.resume();
+  setTimeout(updateMode, 0);
   // iOS unlock: play a silent buffer from the tap
   const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); b.connect(ctx.destination); b.start(0);
   return true;
@@ -294,8 +294,7 @@ function buildGraph(c){
   // loudness stage: drives the drums into a soft saturator so they hold their level like a mastered track
   satPre = c.createGain(); satPre.gain.value = 0.5; drumSat = c.createWaveShaper(); const sc = new Float32Array(2048);
   for (let i=0;i<sc.length;i++) { const y = 2*(i/1023.5 - 1); sc[i] = Math.tanh(SAT_DRIVE*y) / Math.tanh(SAT_DRIVE*2) * 0.97; }
-  drumSat.curve = sc; spkHP = c.createBiquadFilter(); spkHP.type = 'highpass'; spkHP.Q.value = 0.7;
-  drumMake.connect(spkHP); spkHP.connect(satPre); satPre.connect(drumSat); drumSat.connect(master);
+  drumSat.curve = sc; drumMake.connect(satPre); satPre.connect(drumSat); drumSat.connect(master);
   clickBus.connect(master);
   // saturation so kicks and 808s are heard on a phone speaker (it cannot play 50 Hz)
   shaper = c.createWaveShaper(); const cv = new Float32Array(1024);
@@ -307,15 +306,14 @@ function buildGraph(c){
 }
 // Punch: more compression as it goes up, with makeup gain so the level stays about the same (tuned by measurement)
 function punchParams(p){ const thr = -0.36*p, ratio = 2 + 0.1*p; return {thr, ratio, make: Math.pow(10, PUNCH_MAKE*(-thr)*(1-1/ratio)/20)}; }
-const PUNCH_MAKE = 0.25;
+const PUNCH_MAKE = 0.2;
 function setVols(){
   if (!clickBus) return;
-  clickBus.gain.value = (S.cvol/100)**2;
+  clickBus.gain.value = (S.cvol/100)**1.5 * CLICK_GAIN;
   drumBus.gain.value = (S.dvol/100)**1.5 * DRUM_GAIN;
-  spkHP.frequency.value = S.spk ? 140 : 10; satPre.gain.value = S.spk ? SPK_DRIVE : 0.5;   // phone speaker mode: drop the sub-bass a phone cannot play, so the limiter spends its headroom on what you hear
   const pp = punchParams(S.punch); drumComp.threshold.value = pp.thr; drumComp.ratio.value = pp.ratio; drumMake.gain.value = pp.make;
 }
-const DRUM_GAIN = 3.5, SAT_DRIVE = 1.6, SPK_DRIVE = 1.1;
+const DRUM_GAIN = 3.0, SAT_DRIVE = 1.6, CLICK_GAIN = 1.6;
 
 function env(g, t, peak, dec, att=0.001){ g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t+att); g.gain.exponentialRampToValueAtTime(0.0001, t+att+dec); }
 function osc(type, f, t, dur, out, peak, dec){
@@ -328,45 +326,72 @@ function noise(t, dur, out, peak, dec, ftype, f, q=0.7){
   env(g, t, peak, dec); n.connect(fl); fl.connect(g); g.connect(out); n.start(t, Math.random()*0.5); n.stop(t+dur);
 }
 // level: 2 accent, 1 normal, 0.5 sub/ghost
+// ---------- samples (CC0 recordings from the Stargate sample pack, free to share) ----------
+const SAMPLE_NAMES = ['ac_kick','ac_snare','ac_hat','ac_open','ac_tomhi','ac_tomlo','ac_crash','ac_rim',
+  'el_kick','el_808','el_snare','el_clap','el_hat','el_open','el_rim','el_tomhi','el_tomlo','el_crash','wood','cow'];
+const BUF = {}; let samplesLoading = null, sampleFail = 0;
+function loadSamples(c){
+  if (samplesLoading) return samplesLoading;
+  samplesLoading = Promise.all(SAMPLE_NAMES.map(n => fetch('samples/' + n + '.wav')
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(ab => new Promise((res, rej) => c.decodeAudioData(ab, res, rej)))
+    .then(b => { BUF[n] = b; })
+    .catch(() => { sampleFail++; })))
+    .then(() => { if (sampleFail) showMsg('amsg', sampleFail + ' drum samples could not load, so those sounds use the built-in synth instead. Check your connection and reopen the app.'); });
+  return samplesLoading;
+}
+let openHat = null;
+function smp(name, t, v, out, rate=1){
+  const b = BUF[name]; if (!b) return null;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate;
+  g.gain.value = v; s.connect(g); g.connect(out || drumBus); s.start(t); return s;
+}
 function click(t, level, voice){
   const v = voice || S.snd, out = clickBus, a = level >= 2, sub = level < 1;
-  const pk = a ? 0.9 : sub ? 0.28 : 0.55;
-  if (v === 'beep') osc('sine', a ? 1760 : sub ? 990 : 1320, t, 0.06, out, pk, 0.04);
-  else if (v === 'wood') { osc('triangle', a ? 1250 : sub ? 760 : 950, t, 0.08, out, pk, 0.05); noise(t, 0.02, out, pk*0.3, 0.01, 'bandpass', 2500, 3); }
-  else { osc('square', a ? 800 : 560, t, 0.15, out, pk*0.35, 0.12); osc('square', a ? 1200 : 845, t, 0.15, out, pk*0.25, 0.1); }
+  const pk = a ? 1 : sub ? 0.35 : 0.7;
+  if (v === 'beep') { osc('sine', a ? 1760 : sub ? 990 : 1320, t, 0.08, out, pk, 0.06); osc('square', a ? 1760 : sub ? 990 : 1320, t, 0.03, out, pk*0.25, 0.02); }
+  else if (v === 'wood') { if (!smp('wood', t, pk, out, a ? 1.25 : sub ? 0.85 : 1)) osc('triangle', a ? 1250 : 950, t, 0.08, out, pk, 0.05); }
+  else { if (!smp('cow', t, pk*0.9, out, a ? 1.12 : sub ? 0.9 : 1)) osc('square', a ? 800 : 560, t, 0.15, out, pk*0.35, 0.12); }
 }
-function kick(t, v, is808){
+function kick(t, v, is808, kit){
+  if (is808 && BUF.el_808) { smp('el_kick', t, 0.9*v); smp('el_808', t, 0.25*v, shaper); return; }
+  if (smp((kit || 'ac') + '_kick', t, v)) return;
   const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
-  const base = is808 ? 48 : 55, dec = is808 ? 0.7 : 0.35;
-  o.frequency.setValueAtTime(is808 ? 130 : 170, t); o.frequency.exponentialRampToValueAtTime(base, t + (is808 ? 0.06 : 0.08));
-  env(g, t, 0.9*v, dec, 0.002); o.connect(g); g.connect(shaper); o.start(t); o.stop(t+dec+0.05);
-  osc('triangle', is808 ? 170 : 210, t, 0.09, drumBus, 0.8*v, 0.06);   // knock that a small speaker can play
-  noise(t, 0.015, drumBus, 0.25*v, 0.008, 'bandpass', 3500, 1);          // beater click
+  o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+  env(g, t, 0.9*v, 0.35, 0.002); o.connect(g); g.connect(shaper); o.start(t); o.stop(t+0.4);
 }
-function snare(t, v){ osc('triangle', 185, t, 0.15, drumBus, 0.5*v, 0.1); noise(t, 0.22, drumBus, 0.55*v, 0.16, 'highpass', 1200); }
-function clap(t, v){ for (let i=0;i<3;i++) noise(t+i*0.011, 0.05, drumBus, 0.45*v, 0.02, 'bandpass', 1300, 1.2); noise(t+0.033, 0.25, drumBus, 0.5*v, 0.15, 'bandpass', 1200, 1); }
-function hat(t, v, open){ noise(t, open ? 0.35 : 0.08, drumBus, 0.28*v, open ? 0.28 : 0.04, 'highpass', 7500); }
-function rim(t, v){ osc('square', 1700, t, 0.04, drumBus, 0.18*v, 0.025); osc('triangle', 820, t, 0.05, drumBus, 0.3*v, 0.03); }
+function snare(t, v, kit){ if (!smp((kit||'ac') + '_snare', t, v)) { osc('triangle', 185, t, 0.15, drumBus, 0.5*v, 0.1); noise(t, 0.22, drumBus, 0.55*v, 0.16, 'highpass', 1200); } }
+function clap(t, v){ if (!smp('el_clap', t, v)) for (let i=0;i<3;i++) noise(t+i*0.011, 0.05, drumBus, 0.45*v, 0.02, 'bandpass', 1300, 1.2); }
+function hat(t, v, open, kit){
+  const k = kit || 'ac';
+  if (openHat) { try { openHat.stop(t + 0.01); } catch (e) {} openHat = null; }   // a new hat chokes the open one
+  const s = smp(k + (open ? '_open' : '_hat'), t, (open ? 0.8 : 0.7)*v);
+  if (s) { if (open) openHat = s; return; }
+  noise(t, open ? 0.35 : 0.08, drumBus, 0.28*v, open ? 0.28 : 0.04, 'highpass', 7500);
+}
+function rim(t, v, kit){ if (!smp((kit||'ac') + '_rim', t, v)) { osc('square', 1700, t, 0.04, drumBus, 0.18*v, 0.025); } }
 const vel = ch => ch === 'X' ? 1 : ch === 'x' ? 0.75 : ch === 'o' ? 0.4 : 0;
 
-function tom(t, v, hi){ const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+function tom(t, v, hi, kit){ if (smp((kit||'ac') + (hi ? '_tomhi' : '_tomlo'), t, v)) return;
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
   o.frequency.setValueAtTime(hi ? 210 : 130, t); o.frequency.exponentialRampToValueAtTime(hi ? 150 : 85, t + 0.25);
   env(g, t, 0.8*v, 0.3, 0.002); o.connect(g); g.connect(drumBus); o.start(t); o.stop(t+0.35); }
-function crash(t){ noise(t, 1.4, drumBus, 0.3, 1.2, 'highpass', 4500); }
+function crash(t, kit){ if (!smp((kit||'ac') + '_crash', t, 0.6)) noise(t, 1.4, drumBus, 0.3, 1.2, 'highpass', 4500); }
 const LINES = ['k','s','c','r','h','hh','t','l','p','q'];
 function playStep(p, i, t){
   const at = (s, k) => s ? s[k % s.length] : '.';
   if (p.kind === 'groove') {
     let c;
-    if ((c = vel(at(p.k, i)))) kick(t, c, p.b808);
-    if ((c = vel(at(p.s, i)))) snare(t, c);
+    const K = p.kit;
+    if ((c = vel(at(p.k, i)))) kick(t, c, p.b808, K);
+    if ((c = vel(at(p.s, i)))) snare(t, c, K);
     if ((c = vel(at(p.c, i)))) clap(t, c);
-    if ((c = vel(at(p.r, i)))) rim(t, c);
-    if ((c = vel(at(p.t, i)))) tom(t, c, true);
-    if ((c = vel(at(p.l, i)))) tom(t, c, false);
+    if ((c = vel(at(p.r, i)))) rim(t, c, K);
+    if ((c = vel(at(p.t, i)))) tom(t, c, true, K);
+    if ((c = vel(at(p.l, i)))) tom(t, c, false, K);
     const hc = at(p.h, i);
-    if (hc === 'o') hat(t, 0.6, true); else if ((c = vel(hc))) hat(t, c, false);
-    if (at(p.hh, i) === 'o') hat(t, 0.8, true);
+    if (hc === 'o') hat(t, 0.6, true, K); else if ((c = vel(hc))) hat(t, c, false, K);
+    if (at(p.hh, i) === 'o') hat(t, 0.8, true, K);
   } else {
     const a = at(p.p, i), b = at(p.q, i);
     if (a !== '.') click(t, a === 'X' ? 1.5 : 0.9, 'wood');
@@ -409,7 +434,7 @@ function scheduleBeat(t){
     const cp = curPattern(patBeat);
     if (cp) {
       const v = cp.v, res = v.res;
-      if (cp.crash) crash(t);
+      if (cp.crash) crash(t, cp.v.kit);
       for (let i=0;i<res;i++) playStep(v, (patBeat*res + i) % v.len, t + bl * (swingable(res) ? warp(i/res) : i/res));
     }
   }
@@ -439,7 +464,7 @@ function stop(){
   keepAwake(false);
 }
 function restartIfPlaying(){ if (playing) { stop(); start(); } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume(); if (!document.hidden && playing) keepAwake(true); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !mic) setSession('playback'); if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume(); if (!document.hidden && playing) keepAwake(true); });
 
 function draw(){
   if (!playing) return;
@@ -546,7 +571,6 @@ $('swu').onchange = e => setSwu(e.target.value);
 $('cvol').value = S.cvol; $('dvol').value = S.dvol;
 $('cvol').addEventListener('input', e => { S.cvol = +e.target.value; setVols(); save(); });
 $('dvol').addEventListener('input', e => { S.dvol = +e.target.value; setVols(); save(); });
-$('spk').value = S.spk ? '1' : '0'; $('spk').onchange = e => { S.spk = e.target.value === '1'; setVols(); save(); };
 const punchName = p => p < 15 ? 'Natural' : p < 45 ? 'Tight' : p < 75 ? 'Punchy' : 'Squashed';
 $('punch').value = S.punch; $('pv').textContent = punchName(S.punch);
 $('punch').addEventListener('input', e => { S.punch = +e.target.value; $('pv').textContent = punchName(S.punch); setVols(); save(); });
@@ -642,10 +666,10 @@ async function startTuner(){
   analyser = ctx.createAnalyser(); analyser.fftSize = 8192; tbuf = new Float32Array(analyser.fftSize);
   srcNode.connect(analyser);
   tTimer = 1; lastF = 0; hist = []; shownNote = null; requestAnimationFrame(tunerLoop);
-  $('tbtn').textContent = 'Stop tuner'; $('hz').textContent = 'Listening…';
+  $('tbtn').textContent = 'Stop tuner'; $('hz').textContent = 'Listening…'; updateMode();
   if (playing) showMsg('tmsg', 'The metronome is playing through the speaker, which can confuse the tuner. Use headphones, or stop the metronome while you tune.');
 }
-// Mic permission: ask as soon as the app opens, so the iPhone prompt appears on its own.
+// Mic: only open while the tuner listens. While any page has the mic open, iOS switches to record mode and turns the speaker down.
 function showBlocked(){
   const m = $('tmsg');
   m.innerHTML = '<b>The microphone is blocked for this app.</b> A web page cannot open Settings for you, so here is how to allow it:' +
@@ -660,20 +684,27 @@ async function askMicOnOpen(){
   let st = '';
   try { st = (await navigator.permissions.query({name:'microphone'})).state; } catch (e) {}
   if (st === 'denied') { showBlocked(); return; }
-  if (st !== 'granted') {
-    try { const s0 = await navigator.mediaDevices.getUserMedia({audio:true}); s0.getTracks().forEach(t => t.stop()); setSession('playback'); }
-    catch (e) { if (e && e.name === 'NotAllowedError') showBlocked(); return; }
-  }
-  $('hz').textContent = 'Mic allowed. Tap Start tuner and play a note';
+  if (st === 'granted') $('hz').textContent = 'Mic allowed. Tap Start tuner and play a note';
 }
 function stopTuner(){
   tTimer = null; target = 0; needle = 0; drawDial(0);
   if (mic) mic.getTracks().forEach(t => t.stop()); mic = null;
   setSession('playback');
+  // start the audio engine again so iOS puts it back in full-volume music mode
+  const was = playing; if (was) stop();
+  if (ctx) { try { ctx.close(); } catch (e) {} ctx = null; }
+  if (was) start(); else { ensureAudio(); }
+  updateMode();
   $('tbtn').textContent = 'Start tuner'; $('tunersec').classList.add('idle'); $('tunersec').classList.remove('intune');
   $('hz').textContent = 'Tap Start tuner and play a note'; $('cents').innerHTML = '&nbsp;';
 }
 $('tbtn').onclick = () => tTimer ? stopTuner() : startTuner();
+function updateMode(){
+  const el = $('amode'); if (!el) return;
+  const type = navigator.audioSession ? navigator.audioSession.type : '';
+  el.textContent = tTimer ? 'Mic on: iPhone plays quieter while the tuner listens. Stop the tuner for full volume.' : (ctx ? 'Full volume' + (type ? ' (' + type + ' mode)' : '') : '');
+  el.classList.toggle('warn', !!tTimer);
+}
 function showMsg(id, t){ const m = $(id); m.textContent = t; m.classList.add('show'); }
 function hideMsg(id){ $(id).classList.remove('show'); }
 
@@ -681,7 +712,7 @@ function hideMsg(id){ $(id).classList.remove('show'); }
 setBpm(S.bpm); renderBeats(); setSwing(S.swing); setSwu(S.swu); renderPat();
 setTimeout(askMicOnOpen, 400);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.KMT = {yin, S, ALL, GROOVES, PRACTICE, buildGraph, scheduleAhead, curPattern, warp, variant,
+window.KMT = {loadSamples, BUF, yin, S, ALL, GROOVES, PRACTICE, buildGraph, scheduleAhead, curPattern, warp, variant,
   _setCtx(c){ ctx = c; buildGraph(c); nextT = 0.05; beatInBar = 0; barCount = 0; patBeat = 0; }, VERSION};
 }
 </script>

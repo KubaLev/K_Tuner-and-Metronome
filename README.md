@@ -4,4 +4,6 @@ An iPhone web app with a metronome, a tuner and drum rhythms to play along to, a
 
 Open it in Safari, then Share > Add to Home Screen.
 
-Current version: v1.3
+Current version: v1.4
+
+Drum and click samples: CC0, see samples/CREDITS.txt.
